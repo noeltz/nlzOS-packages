@@ -25,7 +25,7 @@ tar -xf %{SOURCE0} --strip-components=1
 # The sassc package provides the 'sassc' binary, not 'sass',
 # and does not support the '--no-source-map' option.
 sed -i "s/find_program('sass')/find_program('sass', 'sassc')/" src/meson.build
-sed -i "s/, '--no-source-map'//" src/meson.build
+sed -i "s/'--no-source-map', //" src/meson.build
 
 %build
 meson setup builddir \
