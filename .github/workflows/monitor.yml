@@ -1,0 +1,90 @@
+
+name: Monitor OBS package health
+
+on:
+  schedule:
+    - cron: '43 */6 * * *'
+
+  workflow_dispatch:
+    inputs:
+      test_failure:
+        description: Simulate a failure to test notifications
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nlzos-obs-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    name: Check OBS build results
+    runs-on: ubuntu-24.04
+
+    container:
+      image: opensuse/tumbleweed:latest
+
+    timeout-minutes: 15
+
+    steps:
+      - name: Install dependencies
+        run: |
+          zypper --non-interactive refresh
+          zypper --non-interactive install \
+            osc \
+            python3 \
+            python3-pip \
+            git \
+            ca-certificates
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Prepare Python environment
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -r requirements.txt
+
+      - name: Configure OBS authentication
+        env:
+          OBS_USERNAME: ${{ secrets.OBS_USERNAME }}
+          OBS_PASSWORD: ${{ secrets.OBS_PASSWORD }}
+        run: |
+          set -eu
+          umask 077
+
+          mkdir -p "$HOME/.config/osc"
+
+          cat > "$HOME/.config/osc/oscrc" <<EOF
+          [general]
+          apiurl = https://api.opensuse.org
+
+          [https://api.opensuse.org]
+          user = $OBS_USERNAME
+          pass = $OBS_PASSWORD
+          credentials_mgr_class = osc.credentials.PlaintextConfigFileCredentialsManager
+          EOF
+
+          chmod 600 "$HOME/.config/osc/oscrc"
+
+      - name: Check OBS package health
+        run: |
+          .venv/bin/python scripts/monitor.py
+
+      - name: Test failure notifications
+        if: ${{ inputs.test_failure == true }}
+        run: |
+          echo "Intentional notification test"
+          exit 1
+
+      - name: Remove OBS credentials
+        if: always()
+        run: |
+          rm -f "$HOME/.config/osc/oscrc"
