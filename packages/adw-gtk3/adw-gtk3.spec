@@ -8,8 +8,8 @@ Release:        0
 Summary:        Unofficial GTK3 port of libadwaita
 License:        LGPL-2.1-only
 URL:            https://github.com/lassekongo83/adw-gtk3
-Source0:        https://github.com/lassekongo83/adw-gtk3/releases/download/v6.5/adw-gtk3v6.5.tar.xz
-Source1:        https://raw.githubusercontent.com/lassekongo83/adw-gtk3/v6.5/LICENSE
+Source0:        https://github.com/lassekongo83/adw-gtk3/releases/download/v6.5/adw-gtk3v6.5.tar.xz#/adw-gtk3-6.5.tar.xz
+Source1:        https://raw.githubusercontent.com/lassekongo83/adw-gtk3/v6.5/LICENSE#/LICENSE
 
 BuildArch:      noarch
 
