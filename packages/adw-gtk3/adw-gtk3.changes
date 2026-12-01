@@ -1,0 +1,7 @@
+-------------------------------------------------------------------
+Tue Dec 01 13:26:20 UTC 2026 - 41898282+github-actions[bot]@users.noreply.github.com
+
+- Initial packaging.
+- Upstream version: 6.5.
+- Upstream tag: v6.5.
+- Add pinned source and SHA-256 checksum.
