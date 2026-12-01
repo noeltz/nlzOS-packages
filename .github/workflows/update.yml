@@ -104,9 +104,6 @@ jobs:
 
     uses: ./.github/workflows/sync.yml
 
-    with:
-      ref: ${{ needs.update.outputs.revision }}
-
     secrets:
       OBS_USERNAME: ${{ secrets.OBS_USERNAME }}
       OBS_PASSWORD: ${{ secrets.OBS_PASSWORD }}
