@@ -4,6 +4,8 @@ import unittest
 import xml.etree.ElementTree as ET
 
 from pathlib import Path
+from unittest.mock import patch
+from update import resolve_revision
 
 
 sys.path.insert(
@@ -155,6 +157,84 @@ class RecipeTests(unittest.TestCase):
 
         self.assertIn("0.2.5", updated)
         self.assertTrue(updated.endswith(old))
+
+
+class RevisionTests(unittest.TestCase):
+
+    @patch("update.github_api")
+    def test_lightweight_tag(self, api):
+        api.return_value = {
+            "ref": "refs/tags/v1.0.0",
+            "object": {
+                "type": "commit",
+                "sha": "a" * 40,
+            },
+        }
+
+        revision = resolve_revision(
+            "example/project", "v1.0.0"
+        )
+
+        self.assertEqual(revision, "a" * 40)
+
+        api.assert_called_once_with(
+            "/repos/example/project/git/ref/tags/v1.0.0"
+        )
+
+    @patch("update.github_api")
+    def test_annotated_tag(self, api):
+        api.side_effect = [
+            {
+                "ref": "refs/tags/v1.0.0",
+                "object": {
+                    "type": "tag",
+                    "sha": "b" * 40,
+                },
+            },
+            {
+                "object": {
+                    "type": "commit",
+                    "sha": "a" * 40,
+                },
+            },
+        ]
+
+        revision = resolve_revision(
+            "example/project", "v1.0.0"
+        )
+
+        self.assertEqual(revision, "a" * 40)
+        self.assertEqual(api.call_count, 2)
+
+    @patch("update.github_api")
+    def test_incorrect_reference(self, api):
+        api.return_value = {
+            "ref": "refs/heads/v1.0.0",
+            "object": {
+                "type": "commit",
+                "sha": "a" * 40,
+            },
+        }
+
+        with self.assertRaises(RuntimeError):
+            resolve_revision(
+                "example/project", "v1.0.0"
+            )
+
+    @patch("update.github_api")
+    def test_invalid_commit(self, api):
+        api.return_value = {
+            "ref": "refs/tags/v1.0.0",
+            "object": {
+                "type": "commit",
+                "sha": "invalid",
+            },
+        }
+
+        with self.assertRaises(ValueError):
+            resolve_revision(
+                "example/project", "v1.0.0"
+            )
 
 
 if __name__ == "__main__":
