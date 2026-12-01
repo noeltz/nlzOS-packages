@@ -22,6 +22,8 @@ including light and dark variants.
 %prep
 %setup -q -c -T
 tar -xf %{SOURCE0} --strip-components=1
+# The sassc package provides the 'sassc' binary, not 'sass'.
+sed -i "s/find_program('sass')/find_program('sass', 'sassc')/" src/meson.build
 
 %build
 meson setup builddir \
