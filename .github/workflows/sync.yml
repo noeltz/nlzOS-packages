@@ -15,13 +15,6 @@ on:
   workflow_dispatch:
 
   workflow_call:
-    inputs:
-      ref:
-        description: Git reference to synchronize
-        required: false
-        type: string
-        default: main
-
     secrets:
       OBS_USERNAME:
         required: true
@@ -59,7 +52,7 @@ jobs:
       - name: Checkout packaging repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref || 'main' }}
+          ref: main
           persist-credentials: false
 
       - name: Prepare Python environment
