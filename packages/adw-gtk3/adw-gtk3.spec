@@ -2,7 +2,7 @@
 # spec file for package adw-gtk3
 #
 
-Name:           adw-gtk3
+Name:           adw-gtk3-theme
 Version:        6.5
 Release:        0
 Summary:        Unofficial GTK3 port of libadwaita
