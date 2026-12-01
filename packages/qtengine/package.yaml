@@ -1,0 +1,13 @@
+
+upstream:
+  type: github
+  repository: kossLAN/qtengine
+  track: releases
+
+source:
+  url: "https://github.com/kossLAN/qtengine/archive/{revision}.tar.gz"
+  filename: "qtengine-{version}.tar.gz"
+
+updates:
+  enabled: true
+  allow_prerelease: false

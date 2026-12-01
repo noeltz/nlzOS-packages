@@ -1,0 +1,36 @@
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# OBS working copies
+.osc/
+home:noeltz:nlzOS-packages/
+
+# Upstream source archives
+*.tar.gz
+*.tar.xz
+*.tar.bz2
+*.tar.zst
+*.tgz
+*.zip
+
+# Build artifacts
+*.rpm
+*.log
+build/
+dist/
+
+# Credentials
+.oscrc
+oscrc
+.env
+.env.*
+*.pem
+*.key
+
+# Editors
+.idea/
+.vscode/
+*~

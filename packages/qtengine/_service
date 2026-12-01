@@ -1,0 +1,7 @@
+<services>
+  <service name="verify_file">
+    <param name="file">qtengine-0.2.4.tar.gz</param>
+    <param name="verifier">sha256</param>
+    <param name="checksum">0f1e45fc83063a6982cadb1ea4085992e2ec17edbb8c29c09276769dcdc52944</param>
+  </service>
+</services>

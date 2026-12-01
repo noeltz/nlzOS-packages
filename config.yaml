@@ -1,0 +1,14 @@
+
+project:
+  name: nlzOS-packages
+
+obs:
+  api_url: https://api.opensuse.org
+  project: home:noeltz:nlzOS-packages
+  repository: openSUSE_Tumbleweed
+  architectures:
+    - x86_64
+
+updates:
+  enabled: true
+  allow_prerelease: false
