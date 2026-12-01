@@ -84,5 +84,8 @@ test -f %{buildroot}%{_libdir}/qt6/plugins/styles/libqt6engine-style.so
 %{_libdir}/qt6/plugins/platformthemes/libqt6engine-plugin.so
 %{_libdir}/qt5/plugins/styles/libqt5engine-style.so
 %{_libdir}/qt6/plugins/styles/libqt6engine-style.so
+%dir %{_libdir}/qt5/plugins/platformthemes
+%dir %{_libdir}/qt5/plugins/styles
+%dir %{_libdir}/qt6/plugins/styles
 
 %changelog
