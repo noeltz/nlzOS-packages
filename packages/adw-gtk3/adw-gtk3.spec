@@ -8,42 +8,35 @@ Release:        0
 Summary:        Unofficial GTK3 port of libadwaita
 License:        LGPL-2.1-only
 URL:            https://github.com/lassekongo83/adw-gtk3
-Source0:        https://github.com/lassekongo83/adw-gtk3/archive/34a69db97369475e931b10ce699d0be2307a5def.tar.gz#/%{name}-%{version}.tar.gz
+Source0:        https://github.com/lassekongo83/adw-gtk3/releases/download/v6.5/adw-gtk3v6.5.tar.xz
+Source1:        https://raw.githubusercontent.com/lassekongo83/adw-gtk3/v6.5/LICENSE
 
-BuildRequires:  meson >= 1.3.2
-BuildRequires:  ninja
-BuildRequires:  sassc
+BuildArch:      noarch
 
 %description
 adw-gtk3 is an unofficial GTK3 port of libadwaita, the GTK4 widget library used by
 GNOME applications. It brings the Adwaita look and feel to GTK3 applications,
 including light and dark variants.
 
+The upstream release tarball ships pre-compiled CSS, so no meson/sass build
+is required.
+
 %prep
-%setup -q -c -T
-tar -xf %{SOURCE0} --strip-components=1
-# The sassc package provides the 'sassc' binary, not 'sass',
-# and does not support the '--no-source-map' option.
-sed -i "s/find_program('sass')/find_program('sass', 'sassc')/" src/meson.build
-sed -i "s/'--no-source-map', //" src/meson.build
+%setup -c -n adw-gtk3v%{version}
+cp %{SOURCE1} .
 
 %build
-meson setup builddir \
-    --buildtype=release \
-    --prefix=%{_prefix}
-ninja -C builddir -j%{?_smp_build_ncpus}
+# CSS is pre-compiled in the upstream release tarball; nothing to build.
 
 %install
-DESTDIR=%{buildroot} ninja -C builddir install
-
-%check
-test -d %{buildroot}%{_datadir}/themes/adw-gtk3
-test -d %{buildroot}%{_datadir}/themes/adw-gtk3-dark
+install -d %{buildroot}%{_datadir}/themes/
+cp -a adw-gtk3 adw-gtk3-dark %{buildroot}%{_datadir}/themes/
 
 %files
 %license LICENSE
-%doc README.md
+%dir %{_datadir}/themes/adw-gtk3
 %{_datadir}/themes/adw-gtk3/
+%dir %{_datadir}/themes/adw-gtk3-dark
 %{_datadir}/themes/adw-gtk3-dark/
 
 %changelog

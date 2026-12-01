@@ -1,7 +1,7 @@
 <services>
   <service name="verify_file">
-    <param name="file">adw-gtk3-6.5.tar.gz</param>
+    <param name="file">adw-gtk3-6.5.tar.xz</param>
     <param name="verifier">sha256</param>
-    <param name="checksum">65fad96519cb0a5b6a8f57245aadcc8593b27e54dac622ecab1b62abd5aeba0d</param>
+    <param name="checksum">a81780fadfc432be0fc3d89c4ebb41aa28e4f032d42c36f9789c57dd10cfa41c</param>
   </service>
 </services>

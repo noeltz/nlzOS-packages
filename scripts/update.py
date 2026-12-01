@@ -104,7 +104,6 @@ def github_pages(endpoint):
             raise RuntimeError(
                 "Unexpected GitHub API response"
             )
-
         yield from entries
 
         if len(entries) < 100:
@@ -208,12 +207,10 @@ def resolve_revision(repository, tag):
             raise RuntimeError(
                 f"Unexpected Git object: {object_type}"
             )
-
         if revision in visited:
             raise RuntimeError(
                 "Circular annotated tag reference"
             )
-
         visited.add(revision)
 
         result = github_api(
@@ -333,7 +330,6 @@ def update_service(text, filename, checksum):
             raise RuntimeError(
                 f"Expected one service parameter: {name}"
             )
-
         params[0].text = value
 
     ET.indent(root, space="  ")
@@ -463,16 +459,18 @@ def check_package(package_dir):
     if locked_tag:
         current_tags = [locked_tag]
 
-    for tag in current_tags:
-        revision = resolve_revision(
-            repository, tag
-        )
-
-        if revision != lock["revision"]:
-            raise RuntimeError(
-                f"Upstream tag {tag} no longer matches "
-                "the pinned revision"
+    template = config["source"]["url"]
+    if "{revision}" in template:
+        for tag in current_tags:
+            revision = resolve_revision(
+                repository, tag
             )
+
+            if revision != lock["revision"]:
+                raise RuntimeError(
+                    f"Upstream tag {tag} no longer matches "
+                    "the pinned revision"
+                )
 
     newer = [
         (version, tag)
@@ -505,18 +503,14 @@ def check_package(package_dir):
     print(
         f"{name}: {current} -> {version}",
         flush=True,
-    )
-
-    revision = resolve_revision(
-        repository, tag
-    )
+            )
 
     template = config["source"]["url"]
 
-    if "{revision}" not in template:
-        raise ValueError(
-            "Source URL must contain {revision}"
-        )
+    if "{revision}" in template:
+        revision = resolve_revision(repository, tag)
+    else:
+        revision = tag
 
     url = template.format(
         version=version,
@@ -611,13 +605,11 @@ def main():
             planned.update(
                 check_package(directory)
             )
-
         except Exception as exc:
             print(
                 f"ERROR: {directory.name}: {exc}",
                 flush=True,
             )
-
             failures.append(directory.name)
 
     if failures:

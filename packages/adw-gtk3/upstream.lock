@@ -1,3 +1,4 @@
 version: "6.5"
-revision: "34a69db97369475e931b10ce699d0be2307a5def"
-sha256: "65fad96519cb0a5b6a8f57245aadcc8593b27e54dac622ecab1b62abd5aeba0d"
+revision: "v6.5"
+sha256: "a81780fadfc432be0fc3d89c4ebb41aa28e4f032d42c36f9789c57dd10cfa41c"
+tag: "v6.5"

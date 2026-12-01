@@ -79,8 +79,8 @@ def download_source(package_dir, destination):
     revision = str(lock["revision"])
     checksum = str(lock["sha256"])
 
-    if not re.fullmatch(r"[0-9a-f]{40}", revision):
-        raise ValueError("Invalid Git revision")
+    if not revision:
+        raise ValueError("Invalid revision")
 
     if not re.fullmatch(r"[0-9a-f]{64}", checksum):
         raise ValueError("Invalid SHA-256 checksum")
