@@ -178,19 +178,53 @@ def upstream_versions(config, policy):
 
 def resolve_revision(repository, tag):
     endpoint = (
-        f"/repos/{repository}/commits/"
+        f"/repos/{repository}/git/ref/tags/"
         + quote(tag, safe="")
     )
 
     result = github_api(endpoint)
-    revision = result["sha"]
 
-    if not re.fullmatch(
-        r"[0-9a-f]{40}", revision
-    ):
-        raise ValueError("Invalid Git commit")
+    if result.get("ref") != f"refs/tags/{tag}":
+        raise RuntimeError(
+            f"Unexpected Git reference for {tag}"
+        )
 
-    return revision
+    obj = result["object"]
+    visited = set()
+
+    for _ in range(10):
+        revision = obj["sha"]
+        object_type = obj["type"]
+
+        if not re.fullmatch(
+            r"[0-9a-f]{40}", revision
+        ):
+            raise ValueError("Invalid Git object SHA")
+
+        if object_type == "commit":
+            return revision
+
+        if object_type != "tag":
+            raise RuntimeError(
+                f"Unexpected Git object: {object_type}"
+            )
+
+        if revision in visited:
+            raise RuntimeError(
+                "Circular annotated tag reference"
+            )
+
+        visited.add(revision)
+
+        result = github_api(
+            f"/repos/{repository}/git/tags/{revision}"
+        )
+
+        obj = result["object"]
+
+    raise RuntimeError(
+        "Maximum annotated tag depth exceeded"
+    )
 
 
 def download_checksum(url):
