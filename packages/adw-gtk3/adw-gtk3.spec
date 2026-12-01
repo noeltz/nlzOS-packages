@@ -29,7 +29,7 @@ sed -i "s/find_program('sass')/find_program('sass', 'sassc')/" src/meson.build
 meson setup builddir \
     --buildtype=release \
     --prefix=%{_prefix}
-ninja -C builddir %{?_smp_build_ncpus}
+ninja -C builddir -j%{?_smp_build_ncpus}
 
 %install
 DESTDIR=%{buildroot} ninja -C builddir install
