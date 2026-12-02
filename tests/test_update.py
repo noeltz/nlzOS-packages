@@ -5,8 +5,6 @@ import xml.etree.ElementTree as ET
 
 from pathlib import Path
 from unittest.mock import patch
-from update import resolve_revision
-
 
 sys.path.insert(
     0,
@@ -17,6 +15,7 @@ sys.path.insert(
 )
 
 from update import (
+    resolve_revision,
     version_key,
     parse_tag,
     replace_field,
