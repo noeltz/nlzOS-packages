@@ -1,16 +1,17 @@
 # nlzOS-packages
 
-Automatically maintained RPM packages for openSUSE Tumbleweed.
+RPM recipes for nlzOS desktop packages, built and published by the openSUSE
+Build Service.
 
-Packaging recipes are maintained on GitHub and synchronized to the openSUSE Build Service using GitHub Actions. OBS handles compilation, dependency resolution, automatic rebuilds, signing and repository publication.
+Packaging recipes are maintained on GitHub and synchronized to the openSUSE
+Build Service using GitHub Actions. OBS handles compilation, dependency
+resolution, automatic rebuilds, signing, and repository publication. The
+nlzOS installer consumes this repository through its bundled configuration.
 
-## Repository
+Related repositories: [nlzOS](https://github.com/noeltz/nlzOS) and
+[dotfiles](https://github.com/noeltz/dotfiles).
 
-- Distribution: openSUSE Tumbleweed
-- Architecture: x86_64
-- OBS project: [home:noeltz:nlzOS-packages](https://build.opensuse.org/project/show/home:noeltz:nlzOS-packages)
-
-## Installation
+## Quick start
 
 Add the repository:
 
@@ -22,13 +23,8 @@ sudo zypper ar -f -p 120 \
 sudo zypper refresh nlzOS-packages
 ```
 
-Verify the repository signing key before trusting it.
-
-## Available packages
-
-| Package | Description |
-|---|---|
-| qtengine | Configurable Qt5 and Qt6 platform theme |
+> [!WARNING]
+> Verify the repository signing key before trusting it.
 
 Install QtEngine:
 
@@ -36,33 +32,55 @@ Install QtEngine:
 sudo zypper install qtengine
 ```
 
+## Packages
+
+| Package | Description |
+|---|---|
+| qtengine | Configurable Qt5 and Qt6 platform theme |
+
+## Daily usage
+
 Packages are updated through the normal Tumbleweed update process:
 
 ```bash
 sudo zypper dup
 ```
 
-## Infrastructure
+## How it works
 
-- GitHub: Packaging recipes and automation
-- OBS: Builds, signing and package distribution
-- Python: Package synchronization
-- RPM: Native package format
+| Layer | Role |
+|---|---|
+| GitHub | Packaging recipes and automation |
+| OBS | Builds, signing, and package distribution |
+| Python | Package synchronization |
+| RPM | Native package format |
 
-Upstream sources are pinned to exact Git commits and verified using SHA-256 checksums.
+| Property | Value |
+|---|---|
+| Distribution | openSUSE Tumbleweed |
+| Architecture | x86_64 |
+| OBS project | [home:noeltz:nlzOS-packages](https://build.opensuse.org/project/show/home:noeltz:nlzOS-packages) |
+
+Upstream sources are pinned to exact Git commits and verified using SHA-256
+checksums.
 
 ## Development
 
-Each package has its own directory under `packages/`, containing its RPM spec, changelog, source configuration and upstream lock file.
+Each package has its own directory under `packages/`, containing its RPM
+spec, changelog, source configuration and upstream lock file.
 
-Synchronize packages locally:
+Install the pinned Python dependencies, preview an upstream update, and
+synchronize packages:
 
 ```bash
+python -m pip install -r requirements.txt
+python scripts/update.py --package qtengine --dry-run
 python scripts/sync.py --dry-run
 python scripts/sync.py
 ```
 
-Packaging changes pushed to the main branch are automatically synchronized to OBS.
+Packaging changes pushed to the main branch are automatically synchronized
+to OBS.
 
 ## License
 
