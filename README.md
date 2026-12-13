@@ -3,6 +3,10 @@
 RPM recipes for nlzOS desktop packages, built and published by the openSUSE
 Build Service.
 
+**Goal:** build and publish only those packages that no official openSUSE or
+vendor repository provides, so the installer can add them like any other
+package.
+
 Packaging recipes are maintained on GitHub and synchronized to the openSUSE
 Build Service using GitHub Actions. OBS handles compilation, dependency
 resolution, automatic rebuilds, signing, and repository publication. The
