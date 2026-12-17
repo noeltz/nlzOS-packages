@@ -12,8 +12,9 @@ Build Service using GitHub Actions. OBS handles compilation, dependency
 resolution, automatic rebuilds, signing, and repository publication. The
 nlzOS installer consumes this repository through its bundled configuration.
 
-Related repositories: [nlzOS](https://github.com/noeltz/nlzOS) and
-[dotfiles](https://github.com/noeltz/dotfiles).
+Related repositories: [nlzOS](https://github.com/noeltz/nlzOS),
+[dotfiles](https://github.com/noeltz/dotfiles), and
+[nlzOS-cc](https://github.com/noeltz/nlzOS-cc).
 
 ## Quick start
 
