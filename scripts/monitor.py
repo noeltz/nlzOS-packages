@@ -1,10 +1,20 @@
 
 #!/usr/bin/env python3
+"""Check the OBS build results of the managed packages.
+
+Exit codes:
+  0  every managed package is healthy or still building
+  1  a package failed, or OBS refused the request or its credentials
+  2  OBS could not be read after retrying, so this check proved nothing
+"""
 
 import argparse
 import os
+import random
+import re
 import subprocess
 import sys
+import time
 import xml.etree.ElementTree as ET
 
 from pathlib import Path
@@ -49,6 +59,37 @@ ERROR = {
     "unknown",
 }
 
+# One API call is retried, because OBS and the authentication in front of it
+# reject a valid session now and then. Three attempts bound the whole check to
+# a few extra seconds and still fail loudly when the answer never comes.
+OSC_ATTEMPTS = 3
+OSC_BACKOFF = (5, 15)
+OSC_JITTER = 2.0
+OSC_TIMEOUT = 120
+
+RETRYABLE_STATUS = {
+    401, 403, 408, 429, 500, 502, 503, 504,
+}
+
+HTTP_STATUS = re.compile(r"HTTP Error (\d{3})")
+MISSING_CREDENTIALS = re.compile(r"Password required for")
+
+
+class OBSError(RuntimeError):
+    """Reading the OBS API failed for a reason retrying does not change."""
+
+
+class OBSUnavailable(OBSError):
+    """OBS stayed unreadable after every attempt.
+
+    This is an infrastructure result, not a package failure, and the
+    workflow reports it as a warning instead of a red run.
+    """
+
+
+class OBSCredentialsMissing(OBSError):
+    """osc found no credentials to send, which is a configuration error."""
+
 
 def expected_packages():
     return {
@@ -59,23 +100,79 @@ def expected_packages():
     }
 
 
-def fetch_results():
-    project = quote(OBS_PROJECT, safe="")
+def first_line(text):
+    for line in (text or "").splitlines():
+        if line.strip():
+            return line.strip()
 
-    result = subprocess.run(
-        [
-            "osc",
-            "-A", API_URL,
-            "api",
-            f"/build/{project}/_result",
-        ],
-        check=True,
-        text=True,
-        stdout=subprocess.PIPE,
-        timeout=120,
+    return ""
+
+
+def osc_api(url, *, run=subprocess.run, sleep=time.sleep):
+    """Read one API path and return its body.
+
+    A failure that retrying cannot change is raised immediately; a transient
+    one is retried with backoff and raised as OBSUnavailable when the attempts
+    run out.
+    """
+    command = ["osc", "-A", API_URL, "api", url]
+    detail = "osc was not run"
+
+    for attempt in range(1, OSC_ATTEMPTS + 1):
+        try:
+            result = run(
+                command,
+                check=True,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                timeout=OSC_TIMEOUT,
+            )
+
+            return result.stdout
+        except FileNotFoundError as error:
+            raise OBSError("osc is not installed") from error
+        except OSError as error:
+            raise OBSError(f"cannot run osc: {error}") from error
+        except subprocess.TimeoutExpired:
+            detail = f"osc timed out after {OSC_TIMEOUT}s"
+        except subprocess.CalledProcessError as error:
+            stderr = error.stderr or ""
+            detail = first_line(stderr) or (
+                f"osc exited with status {error.returncode}"
+            )
+
+            if MISSING_CREDENTIALS.search(stderr):
+                raise OBSCredentialsMissing(detail) from error
+
+            status = HTTP_STATUS.search(stderr)
+
+            if status and int(status.group(1)) not in RETRYABLE_STATUS:
+                raise OBSError(detail) from error
+
+        if attempt < OSC_ATTEMPTS:
+            delay = OSC_BACKOFF[attempt - 1] + random.uniform(0, OSC_JITTER)
+            print(
+                f"OBS request failed ({detail}); "
+                f"retrying in {delay:.1f}s "
+                f"(attempt {attempt + 1} of {OSC_ATTEMPTS})",
+                file=sys.stderr,
+            )
+            sleep(delay)
+
+    raise OBSUnavailable(
+        f"{detail} (after {OSC_ATTEMPTS} attempts)"
     )
 
-    return ET.fromstring(result.stdout)
+
+def fetch_results(*, run=subprocess.run, sleep=time.sleep):
+    project = quote(OBS_PROJECT, safe="")
+
+    body = osc_api(
+        f"/build/{project}/_result", run=run, sleep=sleep
+    )
+
+    return ET.fromstring(body)
 
 
 def classify(code):
@@ -203,6 +300,33 @@ def write_summary(rows, errors):
         handle.write("\n".join(lines) + "\n")
 
 
+def write_unavailable_summary(error):
+    """Record that this check proved nothing about the packages."""
+    summary = os.environ.get(
+        "GITHUB_STEP_SUMMARY"
+    )
+
+    if not summary:
+        return
+
+    lines = [
+        "# nlzOS-packages — OBS health",
+        "",
+        f"OBS build results could not be read: {error}",
+        "",
+        "This run says nothing about the packages; it is not a package",
+        "failure. Monitoring was blind for this check, so the next",
+        "scheduled run is the first real answer.",
+        "",
+        "[OBS project monitor]"
+        "(https://build.opensuse.org/project/monitor/"
+        f"{OBS_PROJECT})",
+    ]
+
+    with open(summary, "a") as handle:
+        handle.write("\n".join(lines) + "\n")
+
+
 def main():
     parser = argparse.ArgumentParser()
 
@@ -210,6 +334,15 @@ def main():
         "--fixture",
         type=Path,
         help="Read local XML instead of contacting OBS",
+    )
+
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help=(
+            "Fail, instead of warning, when OBS results "
+            "cannot be read"
+        ),
     )
 
     args = parser.parse_args()
@@ -224,7 +357,41 @@ def main():
     if args.fixture:
         root = ET.parse(args.fixture).getroot()
     else:
-        root = fetch_results()
+        try:
+            root = fetch_results()
+        except OBSCredentialsMissing as error:
+            print(
+                f"OBS credentials unusable: {error}",
+                file=sys.stderr,
+            )
+            return 1
+        except OBSUnavailable as error:
+            print(
+                f"OBS results unavailable: {error}",
+                file=sys.stderr,
+            )
+            write_unavailable_summary(error)
+
+            if args.strict:
+                return 1
+
+            print(
+                "::warning::OBS build results could not be read "
+                "after retries; this run is not a package failure.",
+            )
+            return 2
+        except OBSError as error:
+            print(
+                f"OBS request refused: {error}",
+                file=sys.stderr,
+            )
+            return 1
+        except ET.ParseError as error:
+            print(
+                f"OBS returned unreadable XML: {error}",
+                file=sys.stderr,
+            )
+            return 1
 
     rows, errors = inspect_results(
         root, expected

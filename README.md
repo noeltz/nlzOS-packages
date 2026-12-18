@@ -87,6 +87,36 @@ python scripts/sync.py
 Packaging changes pushed to the main branch are automatically synchronized
 to OBS.
 
+## Monitoring
+
+A scheduled workflow reads the OBS build results and fails when a managed
+package is `failed`, `unresolvable`, `broken` or missing. Pending and blocked
+builds are not failures, so a green run does not prove the binaries are
+published yet.
+
+`scripts/monitor.py` retries the single API call three times with backoff,
+because OBS and the authentication in front of it occasionally reject a valid
+session. Its exit codes separate a package problem from a monitoring problem:
+
+| Exit | Meaning | Scheduled run | `workflow_dispatch` |
+|---|---|---|---|
+| 0 | healthy, or still building | success | success |
+| 1 | a package failed, or OBS refused the request or its credentials | failure | failure |
+| 2 | OBS stayed unreadable after the retries, so the run proved nothing | warning | failure |
+
+A scheduled run therefore never reports a transient OBS outage as a package
+failure; it prints a warning annotation and a step summary that says
+monitoring was blind. Manual runs pass `--strict`, so a deliberate check of
+the credentials and the API still fails. A run that keeps warning about
+credentials points at `OBS_USERNAME` and `OBS_PASSWORD` rather than at a
+package.
+
+To check a local OBS result file without contacting OBS, an XML dump works:
+
+```bash
+python scripts/monitor.py --fixture /absolute/path/results.xml
+```
+
 ## License
 
 Individual packaged applications retain their respective upstream licenses.

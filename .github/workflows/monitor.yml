@@ -75,8 +75,31 @@ jobs:
           chmod 600 "$HOME/.config/osc/oscrc"
 
       - name: Check OBS package health
+        env:
+          STRICT: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
         run: |
-          .venv/bin/python scripts/monitor.py
+          set +e
+          if [ -n "${STRICT:-}" ]; then
+            .venv/bin/python scripts/monitor.py --strict
+          else
+            .venv/bin/python scripts/monitor.py
+          fi
+          status=$?
+          set -e
+
+          # Exit 2 means OBS itself was unreadable after the retries built into
+          # monitor.py. That says nothing about the packages, so it must not
+          # page anyone. A package failure (1) and a refused request stay red.
+          case "$status" in
+            0) ;;
+            2)
+              if [ -n "${STRICT:-}" ]; then
+                exit 2
+              fi
+              echo "::warning::OBS build results could not be read after retries; this run is not a package failure."
+              ;;
+            *) exit "$status" ;;
+          esac
 
       - name: Test failure notifications
         if: ${{ inputs.test_failure == true }}
