@@ -71,6 +71,12 @@ RETRYABLE_STATUS = {
     401, 403, 408, 429, 500, 502, 503, 504,
 }
 
+# A rejected session is retried like a transient failure, because the
+# authentication in front of OBS is not always instant, but a status that
+# survives every attempt is a credentials problem: the secret is stale or
+# revoked. That is actionable and must fail, not warn.
+AUTH_STATUS = {401, 403}
+
 HTTP_STATUS = re.compile(r"HTTP Error (\d{3})")
 MISSING_CREDENTIALS = re.compile(r"Password required for")
 
@@ -85,6 +91,10 @@ class OBSUnavailable(OBSError):
     This is an infrastructure result, not a package failure, and the
     workflow reports it as a warning instead of a red run.
     """
+
+
+class OBSCredentialsRejected(OBSError):
+    """OBS rejected the credentials on every attempt, so they are stale."""
 
 
 class OBSCredentialsMissing(OBSError):
@@ -111,12 +121,15 @@ def first_line(text):
 def osc_api(url, *, run=subprocess.run, sleep=time.sleep):
     """Read one API path and return its body.
 
-    A failure that retrying cannot change is raised immediately; a transient
+    A failure that retrying cannot change is raised immediately. A transient
     one is retried with backoff and raised as OBSUnavailable when the attempts
-    run out.
+    run out, and a session OBS keeps rejecting is raised as
+    OBSCredentialsRejected, because after several attempts it means the
+    credentials are stale rather than momentarily unlucky.
     """
     command = ["osc", "-A", API_URL, "api", url]
     detail = "osc was not run"
+    rejected = False
 
     for attempt in range(1, OSC_ATTEMPTS + 1):
         try:
@@ -136,6 +149,7 @@ def osc_api(url, *, run=subprocess.run, sleep=time.sleep):
             raise OBSError(f"cannot run osc: {error}") from error
         except subprocess.TimeoutExpired:
             detail = f"osc timed out after {OSC_TIMEOUT}s"
+            rejected = False
         except subprocess.CalledProcessError as error:
             stderr = error.stderr or ""
             detail = first_line(stderr) or (
@@ -146,10 +160,12 @@ def osc_api(url, *, run=subprocess.run, sleep=time.sleep):
                 raise OBSCredentialsMissing(detail) from error
 
             status = HTTP_STATUS.search(stderr)
+            rejected = bool(status) and (
+                int(status.group(1)) in AUTH_STATUS
+            )
 
             if status and int(status.group(1)) not in RETRYABLE_STATUS:
                 raise OBSError(detail) from error
-
         if attempt < OSC_ATTEMPTS:
             delay = OSC_BACKOFF[attempt - 1] + random.uniform(0, OSC_JITTER)
             print(
@@ -159,6 +175,11 @@ def osc_api(url, *, run=subprocess.run, sleep=time.sleep):
                 file=sys.stderr,
             )
             sleep(delay)
+
+    if rejected:
+        raise OBSCredentialsRejected(
+            f"{detail} (after {OSC_ATTEMPTS} attempts)"
+        )
 
     raise OBSUnavailable(
         f"{detail} (after {OSC_ATTEMPTS} attempts)"
@@ -362,6 +383,17 @@ def main():
         except OBSCredentialsMissing as error:
             print(
                 f"OBS credentials unusable: {error}",
+                file=sys.stderr,
+            )
+            return 1
+        except OBSCredentialsRejected as error:
+            print(
+                f"OBS rejected the credentials: {error}",
+                file=sys.stderr,
+            )
+            print(
+                "Update the OBS_USERNAME and OBS_PASSWORD secrets, "
+                "then rerun this workflow.",
                 file=sys.stderr,
             )
             return 1

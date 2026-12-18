@@ -101,15 +101,19 @@ session. Its exit codes separate a package problem from a monitoring problem:
 | Exit | Meaning | Scheduled run | `workflow_dispatch` |
 |---|---|---|---|
 | 0 | healthy, or still building | success | success |
-| 1 | a package failed, or OBS refused the request or its credentials | failure | failure |
+| 1 | a package failed, OBS refused the request, or the credentials are missing or rejected | failure | failure |
 | 2 | OBS stayed unreadable after the retries, so the run proved nothing | warning | failure |
 
 A scheduled run therefore never reports a transient OBS outage as a package
 failure; it prints a warning annotation and a step summary that says
-monitoring was blind. Manual runs pass `--strict`, so a deliberate check of
-the credentials and the API still fails. A run that keeps warning about
-credentials points at `OBS_USERNAME` and `OBS_PASSWORD` rather than at a
-package.
+monitoring was blind. Only genuinely transient statuses stay warnings: the
+5xx family, 408, 429, and timeouts. A 401 or 403 is retried too, because the
+authentication in front of OBS is not always instant, but one that survives
+every attempt is a stale or revoked secret: that run fails and names
+`OBS_USERNAME` and `OBS_PASSWORD`, because only a person can fix it.
+
+Manual runs pass `--strict`, so a deliberate check of the credentials and the
+API fails instead of warning.
 
 To check a local OBS result file without contacting OBS, an XML dump works:
 

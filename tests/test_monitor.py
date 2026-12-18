@@ -117,9 +117,31 @@ class OscApiTest(unittest.TestCase):
         )
         self.assertIn("503", str(raised.exception))
 
+    def test_persistent_unauthorized_is_a_credentials_failure(self):
+        # A 401 is retried, because the authentication in front of OBS is not
+        # always instant, but one that survives every attempt is actionable:
+        # the secret is stale or revoked, so it must not be downgraded to a
+        # warning.
+        with self.assertRaises(monitor.OBSCredentialsRejected):
+            self.read(
+                http_error(401),
+                http_error(401),
+                http_error(403),
+            )
+
+    def test_a_later_timeout_makes_the_run_transient(self):
+        # Only the last attempt decides: a timeout after a 401 is not a
+        # credentials verdict.
+        with self.assertRaises(monitor.OBSUnavailable):
+            self.read(
+                http_error(401),
+                subprocess.TimeoutExpired(["osc"], monitor.OSC_TIMEOUT),
+                subprocess.TimeoutExpired(["osc"], monitor.OSC_TIMEOUT),
+            )
+
     def test_attempts_and_delays_are_bounded(self):
         runner = Runner(
-            *[http_error(401) for _ in range(monitor.OSC_ATTEMPTS)]
+            *[http_error(503) for _ in range(monitor.OSC_ATTEMPTS)]
         )
         sleeper = Sleeper()
 
@@ -302,6 +324,22 @@ class MainTest(unittest.TestCase):
 
         self.assertEqual(code, 1)
         self.assertIn("credentials unusable", err)
+
+    def test_rejected_credentials_fail_with_guidance(self):
+        with patch.object(
+            monitor,
+            "fetch_results",
+            side_effect=monitor.OBSCredentialsRejected(
+                "Server returned an error: HTTP Error 401 "
+                "(after 3 attempts)"
+            ),
+        ):
+            code, out, err = self.run_main()
+
+        self.assertEqual(code, 1)
+        self.assertNotIn("::warning::", out)
+        self.assertIn("rejected the credentials", err)
+        self.assertIn("OBS_PASSWORD", err)
 
     def test_refused_request_fails(self):
         with patch.object(
